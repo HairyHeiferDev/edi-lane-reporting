@@ -2,7 +2,7 @@
 
 A standalone internal tool with two features: a simulated EDI X12 214 carrier status feed, and lane performance reporting over delivery history. It runs on its own — its own app, its own SQLite database and schema, its own settings — and does not need any other project to run or test. All data is made-up sample data.
 
-**Stack:** Python 3.12, FastAPI, SQLite, vanilla JavaScript front end, pytest, Docker, GitHub Actions.
+**Stack:** Python 3.12, FastAPI, SQLite, vanilla JavaScript front end, pytest, Docker.
 
 ## What it does
 
