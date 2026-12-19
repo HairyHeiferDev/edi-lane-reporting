@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EDI Lane Reporting (demo)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="app.css">
+</head>
+<body>
+<main>
+<h1>EDI 214 &amp; lane performance</h1>
+<p class="note">A standalone demo: post simulated X12 214 carrier status messages against tracked shipments, and report on-time performance by lane, customer, week or service from delivery history. All shipments, customers and references are made-up sample data, served by a Python API with its own SQLite database.</p>
+
+<div class="who" id="who" hidden>
+  <span>Signed in as <b id="who-name"></b></span>
+  <button class="chip" id="signout" type="button">Sign out</button>
+  <button class="chip" id="signout-all" type="button">Sign out everywhere</button>
+</div>
+
+<form class="auth" id="auth" hidden>
+  <div class="bar"><button class="chip" id="tab-login" type="button" aria-pressed="true">Sign in</button><button class="chip" id="tab-reg" type="button" aria-pressed="false">Create account</button></div>
+  <div class="add">
+    <label>Username<input id="au-user" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label>Password<input id="au-pass" type="password" autocomplete="current-password" required></label>
+  </div>
+  <p class="note" id="au-hint" hidden>Username: 3 to 30 letters, numbers, dots, dashes or underscores. Password: at least 10 characters, not common, not containing your username.</p>
+  <button class="go msg" id="au-go" type="submit">Sign in</button>
+  <div class="err msg" id="au-err" role="alert"></div>
+</form>
+
+<div id="app" hidden>
+<div class="flash" id="flash" role="status"></div>
+
+<h2>Tracked shipments</h2>
+<p class="note">The registry EDI statuses apply to. Click a row for its history and manual workflow moves.</p>
+<div class="scroll"><table>
+<thead><tr><th>Reference</th><th>Service</th><th>Lane</th><th>ETA</th><th>Status</th><th>POD</th></tr></thead>
+<tbody id="rows"></tbody></table></div>
+<div class="pager"><span id="count"></span></div>
+
+<h2>Lane performance</h2>
+<p class="note">On-time rate from delivery history (delivered on or before the promised date), by lane, customer, week or service. Click a row to see the shipments behind it. History starts as eight weeks of sample data; import your own below.</p>
+<div class="bar">
+  <label>Group by <select id="rep-group"><option value="lane">Lane</option><option value="customer">Customer</option><option value="week">Week</option><option value="service">Service</option></select></label>
+  <label>Delivered from <input id="rep-from" type="date"></label>
+  <label>to <input id="rep-to" type="date"></label>
+  <button class="chip" id="rep-go" type="button">Refresh report</button>
+  <a class="chip" id="rep-csv" href="/api/reports/lane-performance.csv">Export report CSV</a>
+  <a class="chip" id="rep-pbi" href="/api/reports/powerbi.csv">Power BI fact CSV</a>
+</div>
+<div class="stats" id="rep-stats"></div>
+<div id="rep-trend"></div>
+<div class="scroll"><table>
+<thead><tr><th id="rep-head">Lane</th><th>Delivered</th><th>On time</th><th>Late</th><th>Avg transit (days)</th><th>Avg days late</th><th>POD received</th></tr></thead>
+<tbody id="rep-rows"></tbody></table></div>
+<div id="rep-drill"></div>
+<details>
+<summary>Import delivery history (CSV)</summary>
+<p class="note">Header: reference,customer,origin,destination,service,pickup_date,promised_date,delivered_date,status,pod_received. Valid rows import; bad rows are reported by line number and skipped. Re-importing a reference is rejected, so the same file twice changes nothing.</p>
+<textarea id="imp-text" rows="6" spellcheck="false" placeholder="reference,customer,origin,destination,service,pickup_date,promised_date,delivered_date,status,pod_received"></textarea>
+<div class="bar"><input id="imp-file" type="file" accept=".csv,text/csv"><button class="go" id="imp-go" type="button">Import CSV</button></div>
+<div class="msg" id="imp-out" role="status"></div>
+</details>
+
+<h2>EDI 214 status feed</h2>
+<p class="note">Simulated carrier feed: post an X12 214 shipment-status interchange and the app applies it to the tracked shipment. Bad messages are rejected to the review queue, duplicates are ignored, and every accepted status lands in the shipment's history.</p>
+<div class="bar">
+  <label>Reference <input id="edi-ref" value="CLK-48208" maxlength="9"></label>
+  <label>Status <select id="edi-code">
+    <option value="X3">X3 Arrived at pickup</option>
+    <option value="AF" selected>AF Departed pickup</option>
+    <option value="X4">X4 Arrived at terminal</option>
+    <option value="AO">AO Loaded on rail</option>
+    <option value="AR">AR Rail arrival at ramp</option>
+    <option value="X6">X6 En route to delivery</option>
+    <option value="X1">X1 Arrived at delivery</option>
+    <option value="AH">AH Attempted delivery</option>
+    <option value="SD">SD Delayed</option>
+    <option value="AG">AG Estimated delivery</option>
+    <option value="D1">D1 Delivered</option>
+    <option value="CA">CA Cancelled</option>
+  </select></label>
+  <button class="chip" id="edi-sample" type="button">Load sample message</button>
+  <button class="go" id="edi-post" type="button">Post to feed</button>
+</div>
+<textarea id="edi-text" rows="9" spellcheck="false" placeholder="ISA*00*...~ GS*QM*...~ ST*214*0001~ B10*CLK-48208*...~ AT7*AF*NS*20261219*0815*LT~ SE*...~ GE*...~ IEA*...~"></textarea>
+<div class="msg" id="edi-out" role="status"></div>
+<h3>Review queue</h3>
+<div id="edi-review"><p class="note">Loading...</p></div>
+
+<h2>Track a shipment</h2>
+<details>
+<summary>New tracked shipment with data checks</summary>
+<div class="add">
+  <label>Reference<input id="f-ref" placeholder="CLK-48215"><span class="err" id="e-ref"></span></label>
+  <label>Service<select id="f-svc"><option>LTL</option><option>Truckload</option><option>Intermodal</option></select></label>
+  <label>Customer (optional)<input id="f-c" maxlength="60" placeholder="Harbour Paper"><span class="err" id="e-c"></span></label>
+  <label>Origin<input id="f-o" placeholder="Concord"><span class="err" id="e-o"></span></label>
+  <label>Destination<input id="f-d" placeholder="Montreal"><span class="err" id="e-d"></span></label>
+  <label>Pickup<input id="f-p" type="date"><span class="err" id="e-p"></span></label>
+  <label>ETA<input id="f-e" type="date"><span class="err" id="e-e"></span></label>
+</div>
+<button class="go msg" id="save" type="button">Add shipment</button>
+<div class="msg" id="saved" role="status"></div>
+</details>
+
+<h2>Account</h2>
+<details>
+<summary>Change password</summary>
+<form class="add" id="pw-form">
+  <label>Current password<input id="pw-cur" type="password" autocomplete="current-password" required></label>
+  <label>New password<input id="pw-new" type="password" autocomplete="new-password" required></label>
+  <div class="stack"><span>&nbsp;</span><button class="go" type="submit">Change password</button></div>
+</form>
+<div class="err msg" id="pw-err" role="alert"></div>
+<p class="note">Changing your password signs you out on every other device.</p>
+</details>
+
+<p class="foot"><button class="chip" id="reset" type="button">Reset demo data</button><br>Checks (enforced by the API): reference format and uniqueness, origin different from destination, ETA after pickup. Every change is recorded in the shipment's history.</p>
+</div>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
