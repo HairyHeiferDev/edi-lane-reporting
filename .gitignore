@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+# Local data (never commit a database)
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+# Secrets and local settings (names only belong in .env.example)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*secret*
+*credential*
+# Tooling / OS
+.coverage
+htmlcov/
+.DS_Store
+.idea/
+.vscode/
